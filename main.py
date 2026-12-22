@@ -11,6 +11,7 @@ from pathlib import Path
 from cryptography.fernet import InvalidToken
 
 import database
+import generator
 from security import VaultError, generate, unlock
 
 COMMANDS = ("add", "get", "list", "delete", "new")
@@ -19,7 +20,7 @@ add      добавить запись
 get      показать логин и пароль
 list     список названий и логинов
 delete   удалить запись
-new      создать случайный пароль
+new      настроить генератор паролей\nnew 24   быстрый пароль из 24 символов
 exit     выйти
 """
 
@@ -48,7 +49,10 @@ def execute(db, cipher, command, argument=None):
             print(f"{name}  |  {login}")
         return
     if command == "new":
-        length = argument or input("Длина пароля [20]: ").strip() or "20"
+        if argument is None:
+            generator.menu(db, cipher)
+            return
+        length = argument
         if not length.isascii() or not length.isdecimal() or len(length) > 3:
             raise VaultError("Введите число от 12 до 128.")
         print("Новый пароль:", generate(int(length)))
@@ -107,7 +111,7 @@ def run(folder, command=None, argument=None):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Менеджер паролей", epilog=HELP,
+    parser = argparse.ArgumentParser(description="Менеджер паролей 2.0", epilog=HELP,
                                      formatter_class=argparse.RawTextHelpFormatter)
     parser.add_argument("command", nargs="?", choices=COMMANDS)
     parser.add_argument("argument", nargs="?", help="название записи или длина для new")

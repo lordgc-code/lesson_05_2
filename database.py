@@ -1,5 +1,6 @@
 """SQLite-хранилище. Названия уникальны без учёта регистра."""
 import sqlite3
+import json
 
 from security import VaultError
 
@@ -12,6 +13,10 @@ def connect(folder):
     db = sqlite3.connect(path)
     try:
         db.executescript("""
+            CREATE TABLE IF NOT EXISTS generator_settings (
+                id INTEGER PRIMARY KEY CHECK(id=1),
+                options TEXT NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS auth (
                 id INTEGER PRIMARY KEY CHECK(id=1),
                 salt BLOB NOT NULL,
@@ -58,3 +63,14 @@ def find(db, name):
 def delete(db, name):
     with db:
         db.execute("DELETE FROM entries WHERE ref=?", (name.casefold(),))
+
+
+def preferences(db):
+    row = db.execute("SELECT options FROM generator_settings WHERE id=1").fetchone()
+    return json.loads(row[0]) if row else None
+
+
+def save_preferences(db, settings):
+    with db:
+        db.execute("INSERT OR REPLACE INTO generator_settings VALUES (1, ?)",
+                   (json.dumps(settings),))

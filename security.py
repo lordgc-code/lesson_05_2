@@ -42,11 +42,23 @@ def unlock(folder, db, master):
     return Fernet(wrapper.decrypt(path.read_bytes()))
 
 
-def generate(length=20):
+DEFAULT_SYMBOLS = "!@#$%&*+-_?"
+
+
+def generate(length=20, *, upper=True, lower=True, digits=True, special=True,
+             symbols=DEFAULT_SYMBOLS, exclude=False):
     if not 12 <= length <= 128:
         raise VaultError("Длина пароля должна быть от 12 до 128 символов.")
-    groups = (string.ascii_lowercase, string.ascii_uppercase, string.digits, "!@#$%&*+-_?")
+    if special and (not symbols or any(c not in string.punctuation for c in symbols)):
+        raise VaultError("Укажите только знаки ASCII, например !@#$%.")
+    groups = []
+    for enabled, chars in ((upper, string.ascii_uppercase), (lower, string.ascii_lowercase),
+                           (digits, string.digits), (special, symbols)):
+        if enabled:
+            groups.append("".join(c for c in dict.fromkeys(chars) if not exclude or c not in "0O1lI"))
     alphabet = "".join(groups)
+    if len(alphabet) < 2:
+        raise VaultError("Выберите хотя бы два разных допустимых символа.")
     while True:
         password = "".join(secrets.choice(alphabet) for _ in range(length))
         if all(any(c in group for c in password) for group in groups):
